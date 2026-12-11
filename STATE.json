@@ -4,19 +4,27 @@
   "target": "android-arm64",
   "device": "Xiaomi Pad 6 (pipa) - not yet tested on device",
   "phase": 2,
-  "status": "FIXTURE_EXECUTED (host x86-64 and ARM64 CI); DEVICE: UNTESTED",
+  "status": "FIXTURE_EXECUTED (CI x86-64 + ARM64 hosts); APK BUILT + verified in CI; DEVICE: UNTESTED",
   "toolchain": {
     "host": "Ubuntu 24.04, gcc 13.3, clang 18, cmake 3.28, mingw-w64 11 (fixtures), nasm (diff case generation)",
     "android": "AGP 8.7.3, Gradle 8.14.3, Kotlin 2.0.21, NDK 27.2.12479018, compileSdk 35, minSdk 29"
   },
   "dependencies": {
-    "zydis": {"url": "https://github.com/zyantific/zydis", "tag": "v4.1.1", "commit": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc", "license": "MIT", "use": "instruction decoding only"}
+    "zydis": {
+      "url": "https://github.com/zyantific/zydis",
+      "tag": "v4.1.1",
+      "commit": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc",
+      "license": "MIT",
+      "use": "instruction decoding only"
+    }
   },
   "evidence": [
     "cpu_differential_vs_native: 789 cases x 300 random inputs identical to the native x86-64 CPU (1 documented x87 subnormal 1-ulp case)",
     "fixtures hello/compute/files x86+x64: stdout and exit code identical to native oracles (x86 oracle = i386 x87 build)",
     "fixture win32api x86+x64: matches documented Win32 results; tlscb: TLS callback + implicit TLS",
-    "pe_rejects_malformed: 17 mutation cases rejected with a reason"
+    "pe_rejects_malformed: 17 mutation cases rejected with a reason",
+    "CI run 48735672755: ARM64 host (ubuntu-24.04-arm) runs x64 fixtures hello/compute/files with output and exit code identical to native oracles",
+    "CI run 48735672755: app-debug.apk sha256 85acc5eebe0d616b959b85aaedc3f27aa00e679c95884fbc9a4580e56d16eacb, apksigner v2 verified, zipalign -P 16 ok, libawjni.so AArch64 with 0x4000-aligned LOAD segments"
   ],
   "blockers": [
     "No Android SDK in the cloud workspace: APK is built and verified only in GitHub Actions",
