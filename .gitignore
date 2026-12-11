@@ -1,0 +1,15 @@
+/build/
+/build-*/
+.gradle/
+local.properties
+/app/build/
+/app/.cxx/
+*.keystore
+*.jks
+*.apk
+*.aab
+.idea/
+*.iml
+# never commit game files or game-derived code/cache
+/games/
+*.awcache
