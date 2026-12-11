@@ -1,0 +1,94 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-x64:
+    name: Runtime tests (Linux x86-64, differential vs native CPU)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchains
+        run: sudo apt-get update -q && sudo apt-get install -y -q mingw-w64 gcc-multilib ninja-build
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build
+      - name: Unit, differential and fixture tests
+        run: ./build/tests/awtests
+
+  host-arm64:
+    name: Runtime tests (Linux ARM64 host, same ISA as the tablet)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchains
+        run: sudo apt-get update -q && sudo apt-get install -y -q mingw-w64 ninja-build
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build
+      - name: Fixture tests on an ARM64 host
+        run: ./build/tests/awtests
+      - name: Run fixtures with awrun (evidence log)
+        run: |
+          mkdir -p evidence
+          for exe in build/tests/fixtures/*.exe; do
+            name=$(basename "$exe")
+            d=$(mktemp -d); cp "$exe" "$d/"
+            set +e
+            ./build/tools/awrun/awrun --data "$(mktemp -d)" "$d/$name" foo > "evidence/$name.txt" 2>&1
+            echo "exit=$?" >> "evidence/$name.txt"
+            set -e
+          done
+          uname -a > evidence/host.txt
+          tail -n 3 evidence/*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-fixture-evidence
+          path: evidence/
+
+  android:
+    name: Android APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    needs: [host-x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      - name: Build APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK (alignment, signature, native ELF)
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -n 3
+          "$BT/apksigner" verify --verbose "$APK"
+          unzip -o -q "$APK" 'lib/*' -d apk-libs
+          ls -l apk-libs/lib/arm64-v8a
+          READELF=$(ls "$ANDROID_HOME"/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf)
+          "$READELF" -h apk-libs/lib/arm64-v8a/libawjni.so | grep -E "Class|Machine"
+          "$READELF" -lW apk-libs/lib/arm64-v8a/libawjni.so | grep LOAD
+          if "$READELF" -lW apk-libs/lib/arm64-v8a/libawjni.so | grep LOAD | awk '{print $NF}' | grep -qv 0x4000; then
+            echo "LOAD segments are not 16 KiB aligned"; exit 1
+          fi
+          sha256sum "$APK" | tee app-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK-Wrapper-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app-debug.apk.sha256

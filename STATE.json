@@ -1,0 +1,36 @@
+{
+  "mode": "hybrid",
+  "mode_note": "AOT primary is the goal; this build executes with the reference interpreter only (AOT/JIT not built yet)",
+  "target": "android-arm64",
+  "device": "Xiaomi Pad 6 (pipa) - not yet tested on device",
+  "phase": 2,
+  "status": "FIXTURE_EXECUTED (host x86-64 and ARM64 CI); DEVICE: UNTESTED",
+  "toolchain": {
+    "host": "Ubuntu 24.04, gcc 13.3, clang 18, cmake 3.28, mingw-w64 11 (fixtures), nasm (diff case generation)",
+    "android": "AGP 8.7.3, Gradle 8.14.3, Kotlin 2.0.21, NDK 27.2.12479018, compileSdk 35, minSdk 29"
+  },
+  "dependencies": {
+    "zydis": {"url": "https://github.com/zyantific/zydis", "tag": "v4.1.1", "commit": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc", "license": "MIT", "use": "instruction decoding only"}
+  },
+  "evidence": [
+    "cpu_differential_vs_native: 789 cases x 300 random inputs identical to the native x86-64 CPU (1 documented x87 subnormal 1-ulp case)",
+    "fixtures hello/compute/files x86+x64: stdout and exit code identical to native oracles (x86 oracle = i386 x87 build)",
+    "fixture win32api x86+x64: matches documented Win32 results; tlscb: TLS callback + implicit TLS",
+    "pe_rejects_malformed: 17 mutation cases rejected with a reason"
+  ],
+  "blockers": [
+    "No Android SDK in the cloud workspace: APK is built and verified only in GitHub Actions",
+    "No device access from this session: install/run on the Xiaomi Pad 6 must be done by the user"
+  ],
+  "not_started": [
+    "AArch64 AOT translator + versioned cache (W^X, anonymous memory loading)",
+    "JIT path",
+    "SEH (x86 FS:[0] chain, x64 .pdata unwind) and C++ exceptions",
+    "CreateThread / multi-threaded guests",
+    "user32 windowing + message loop, gdi32",
+    "Direct3D 9 -> Vulkan/GLES bridge, Turnip via libadrenotools",
+    "Audio (DirectSound/XAudio2 -> AAudio/Oboe), XInput/DirectInput, touch overlay",
+    "MSVC runtime shims (vcruntime140/ucrtbase) for MSVC-built games"
+  ],
+  "next_test": "Install the CI APK on the Pad 6, import tests/fixtures hello_x64.exe as a 'game' folder, launch it and confirm exit code 42 and identical console output"
+}
